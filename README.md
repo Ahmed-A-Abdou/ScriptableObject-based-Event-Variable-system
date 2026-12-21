@@ -46,7 +46,53 @@ Each variable holds a runtime `Value` and a `defaultValue` to reset to. Call `Re
 
 `IntVariable` also ships with an `IntReference` helper that lets scripts choose between a hardcoded constant or a live variable asset — switchable in the Inspector.
 
+### State Machine
+
+Game states (Menu, Playing, Paused...) as assets. Objects react to the states they care about and never reference each other or the machine.
+
+**`SOGameState`** — One state, as an asset. Raises `Entered` and `Exited`. `Switch()` changes to it, so a UI button can switch state straight from its `OnClick`.
+
+**`GameStateVariable`** — The current state of one machine, shared as an asset. `SetState(state)` requests a switch; `ForceSetState(state)` re-enters even the current state. Its *Default Value* is the state the scene starts in.
+
+**`SOStateMachine`** — The MonoBehaviour that runs a `GameStateVariable`: exits the old state, then enters the new one, in the same frame. If a state's enter or exit asks for another switch, it's queued until the current switch finishes, so transitions never overlap or get lost.
+
+**`SOStateListener`** — A MonoBehaviour with an `onEnter` / `onExit` `UnityEvent` per state, wired in the Inspector. *Listen When Disabled* keeps it subscribed while its GameObject is off (for objects that turn themselves on); *Catch Up On Enable* runs `onEnter` if its state is already active when it wakes up.
+
+```
+SOGameState (asset) ──Switch()──▶ GameStateVariable (asset) ──▶ SOStateMachine (scene)
+                                                                     │ Exit old, Enter new
+                                       SOStateListener (on GameObjects) ◀─ Entered / Exited
+```
+
 ## Usage
+
+### Switching State
+
+```csharp
+[SerializeField] private SOGameState paused;
+
+void OnPausePressed() => paused.Switch();
+```
+
+Or with no code: drag the state asset into a button's `OnClick` and pick `SOGameState.Switch`.
+
+### Reacting to a State in Code
+
+```csharp
+[SerializeField] private SOGameState playing;
+
+void OnEnable()  { playing.Entered += OnPlaying; }
+void OnDisable() { playing.Entered -= OnPlaying; }
+
+void OnPlaying(SOGameState state) => Debug.Log("Game started");
+```
+
+### Setting Up a Machine
+
+1. Create a **State Machine (current state)** asset (*SO States*) and one **Game State** asset per state.
+2. On each state, set its **Machine** to that asset. On the machine, set the **Default Value** to the starting state.
+3. Add `SOStateMachine` to one GameObject in the scene and assign the machine asset.
+4. Add `SOStateListener` to anything that should react, and wire its `onEnter` / `onExit` per state.
 
 ### Raising an Event
 
@@ -92,14 +138,19 @@ Debug.Log(playerHealth.Value);
 ├── Events/
 │   ├── SO_Event.cs
 │   └── SOEventListener.cs
-└── Variables/
-    ├── ScriptableVariable.cs
-    ├── IntVariable.cs
-    ├── FloatVariable.cs
-    ├── BoolVariable.cs
-    ├── StringVariable.cs
-    ├── Vector3Variable.cs
-    └── GameObjectVariable.cs
+├── Variables/
+│   ├── ScriptableVariable.cs
+│   ├── IntVariable.cs
+│   ├── FloatVariable.cs
+│   ├── BoolVariable.cs
+│   ├── StringVariable.cs
+│   ├── Vector3Variable.cs
+│   └── GameObjectVariable.cs
+└── States/
+    ├── SOGameState.cs
+    ├── GameStateVariable.cs
+    ├── SOStateMachine.cs
+    └── SOStateListener.cs
 ```
 
 ## Installation
